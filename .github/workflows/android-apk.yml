@@ -38,6 +38,31 @@ jobs:
           test -n "$PROJECT_DIR"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
+      - name: Fix Java and Kotlin compatibility
+        run: |
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+
+          build_file = Path(os.environ["PROJECT_DIR"]) / "app" / "build.gradle.kts"
+          if not build_file.exists():
+              raise SystemExit(f"Build file not found: {build_file}")
+
+          content = build_file.read_text()
+          if "android {" not in content:
+              raise SystemExit("Android configuration block not found")
+
+          fix = """
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+          """
+          content = content.replace("android {", "android {\n" + fix, 1)
+          build_file.write_text(content)
+          print("Java compatibility set to 17")
+          PY
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
